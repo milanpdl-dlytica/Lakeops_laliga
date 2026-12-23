@@ -1,0 +1,62 @@
+# Workspace root for LakehouseOps.
+# Each runtime component (simulator, Spark platform library, maintenance copilot)
+# is its own workspace member with its own dependencies; see ADR-0002.
+
+[project]
+name = "lakehouseops"
+version = "0.1.0"
+description = "LakehouseOps - intelligent lakehouse engineering platform (workspace root)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["simulator"]
+
+[tool.uv.sources]
+laliga-simulator = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "laliga-simulator",
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "testcontainers[postgres]>=4.8",
+    "pre-commit>=4.0",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["simulator/src"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "N",        # pep8-naming
+    "SIM",      # simplify
+    "RUF",      # ruff-specific
+    "S",        # bandit (security)
+]
+ignore = [
+    "S311",  # `random` is intentional: we generate mock data, not secrets
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]  # assert is how pytest works
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["simulator/tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs Docker (spins up a throwaway PostgreSQL via testcontainers)",
+]

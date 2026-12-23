@@ -1,18 +1,32 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# --- secrets: never commit -------------------------------------------------
+.env
+.env.*
+!.env.example
+connection.txt
+*.pem
+*.key
 
-# Other files and folders
-.settings/
+# --- python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# --- spark / local data ----------------------------------------------------
+spark-warehouse/
+metastore_db/
+derby.log
+/data/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# --- editors / os ----------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

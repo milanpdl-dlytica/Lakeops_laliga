@@ -1,0 +1,45 @@
+# CLAUDE.md - LakehouseOps project instructions
+
+## Working agreement
+- The user is learning: explain purpose and architectural position **before** implementing,
+  show the folder structure before adding files, explain data flow between modules.
+- **One phase at a time.** Finish, test, document, then stop and wait for approval.
+- Never assume a service/API works: test it. Never silently skip errors or DQ failures.
+- Check version compatibility (Spark ↔ Iceberg ↔ Scala ↔ Java ↔ Python ↔ Airflow ↔ catalog)
+  against current release notes before pinning. Do not invent config properties or APIs.
+- Avoid over-engineering: add an abstraction only when there is a second use or a test seam.
+
+## Documentation duties (every phase)
+- `documentation/phases/phase-NN-<name>.md`: goal, structure, data flow, verification
+  evidence, lessons, open items.
+- `documentation/adr/NNNN-*.md` for significant decisions (template `0000-template.md`).
+- Update `documentation/README.md` index and `PROJECT_STATUS.md`.
+
+## Commands
+```powershell
+uv sync
+uv run ruff check . ; uv run ruff format --check .
+uv run pytest -m "not integration"     # unit
+uv run pytest -m integration           # needs Docker
+uv run laliga-sim --help
+```
+
+## Conventions
+- Python 3.12, uv workspace (members listed in root `pyproject.toml`), `src/` layout.
+- Type hints everywhere; Pydantic for config; `structlog` for logging; domain exceptions
+  per package, mapped to exit codes at the CLI edge.
+- All SQL for a component lives in its repository module.
+- Tests: `tests/unit` (no I/O) and `tests/integration` (`@pytest.mark.integration`,
+  testcontainers). Never run automated tests against Supabase.
+- Airflow DAGs only orchestrate; transformation logic lives in the platform library.
+
+## Secrets / safety
+- Secrets only via environment / `.env` (git-ignored). Never print or commit them.
+- `SUPABASE_DB_URL` uses the Supabase **session pooler (5432)**.
+- Destructive actions (`laliga-sim reset`, Iceberg `expire_snapshots`,
+  `remove_orphan_files`, dropping tables) require explicit user approval.
+
+## Source system facts
+- Schema `laliga` on Supabase; migration bookkeeping in `laliga_meta.schema_migrations`.
+- Fact tables' natural keys are intentionally NOT unique (duplicates by design).
+- Watermark column: `updated_at` (trigger-maintained). Late rows are backdated on purpose.
