@@ -1,0 +1,27 @@
+# Bronze: raw, append-only history of laliga.matches (every version of every row).
+# keys = the source surrogate key; with watermark updated_at a row VERSION is (keys, updated_at),
+# which makes re-reading the lookback window idempotent.
+name: bronze_laliga_matches
+description: "Fixtures and results; rows change scheduled -> finished/postponed."
+source:
+  type: postgres
+  connection: supabase_laliga
+  schema: laliga
+  table: matches
+target:
+  namespace: bronze
+  table: laliga_matches
+  partition_by:
+    - column: _ingested_at
+      transform: day
+keys: [match_id]
+load:
+  strategy: append
+  watermark:
+    column: updated_at
+    # late rows are backdated to the previous weekly run -> re-read one week
+    lookback: P7D
+quality:
+  rules:
+    - type: not_null
+      columns: [match_id, updated_at]

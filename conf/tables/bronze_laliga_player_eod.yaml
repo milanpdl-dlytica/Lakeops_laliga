@@ -1,0 +1,31 @@
+# Bronze: raw, append-only history of laliga.player_eod (3,500 rows per week).
+name: bronze_laliga_player_eod
+description: "End-of-day season-to-date player snapshots; duplicates by design."
+source:
+  type: postgres
+  connection: supabase_laliga
+  schema: laliga
+  table: player_eod
+  jdbc:
+    # largest table: read in 4 parallel ranges of eod_id
+    partition_column: eod_id
+    num_partitions: 4
+target:
+  namespace: bronze
+  table: laliga_player_eod
+  partition_by:
+    - column: _ingested_at
+      transform: day
+keys: [eod_id]
+load:
+  strategy: append
+  watermark:
+    column: updated_at
+    lookback: P7D
+spark:
+  conf:
+    spark.sql.shuffle.partitions: "4"
+quality:
+  rules:
+    - type: not_null
+      columns: [eod_id, snapshot_date, player_id, updated_at]

@@ -36,6 +36,14 @@ MSYS_NO_PATHCONV=1 docker compose -f infra/compose/compose.yaml run --rm spark-c
 - `DROP TABLE ... PURGE` relies on `rest-catalog-purge=true` (catalog deletes files).
 - Never run `docker compose down -v` without the user's approval (deletes lakehouse data).
 
+## Platform library (lakehouseops)
+- Table configs: `conf/tables/<name>.yaml`; validate with `uv run lakehouse-config validate --dir conf/tables`.
+- After changing `lakehouse/src`, rebuild the Spark image AND recreate workers
+  (`docker compose ... up -d`) before running jobs; verify with
+  `... run --rm spark-client /opt/lakehouse/jobs/spark_entrypoint.py check`.
+- Library must not import pyspark at module level (only `common.spark`, lazily).
+- Secrets: configs name a connection; credentials come from `LAKEHOUSE_CONNECTION_<NAME>_URL`.
+
 ## Conventions
 - Python 3.12, uv workspace (members listed in root `pyproject.toml`), `src/` layout.
 - Type hints everywhere; Pydantic for config; `structlog` for logging; domain exceptions

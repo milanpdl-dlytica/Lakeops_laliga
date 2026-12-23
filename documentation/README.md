@@ -18,8 +18,8 @@ decision leaves an ADR in `adr/`.
 | 0 | Foundation: repo, tooling, docs | ✅ done | [phase-00-foundation.md](phases/phase-00-foundation.md) |
 | 1 | Source system: Supabase `laliga` schema + weekly simulator | ✅ done | [phase-01-source-system.md](phases/phase-01-source-system.md) |
 | 2 | Core infrastructure (Docker Compose) + compatibility spike + container internals lab | ✅ done | [phase-02-core-infrastructure.md](phases/phase-02-core-infrastructure.md) |
-| 3 | Core platform library: settings, logging, Pydantic table configs | ⏭ next | — |
-| 4 | Bronze ingestion framework (full / append / MERGE CoW / MERGE MoR, watermarks) | planned | — |
+| 3 | Core platform library: settings, logging, Pydantic table configs | ✅ done | [phase-03-platform-library.md](phases/phase-03-platform-library.md) |
+| 4 | Bronze ingestion framework (full / append / MERGE CoW / MERGE MoR, watermarks) | ⏭ next | — |
 | 5 | Silver: data quality, deduplication, quarantine, schema evolution | planned | — |
 | 6 | Gold analytics | planned | — |
 | 7 | Airflow orchestration | planned | — |
@@ -39,6 +39,7 @@ decision leaves an ADR in `adr/`.
 | [0004](adr/0004-version-matrix.md) | Version matrix: Spark 4.1.3, Iceberg 1.12.0, Java 17, Python 3.12 | Accepted |
 | [0005](adr/0005-iceberg-catalog-and-storage-access.md) | Lakekeeper REST catalog with remote signing on RustFS | Accepted |
 | [0006](adr/0006-spark-deployment-mode.md) | Client mode in Compose, cluster mode on Kubernetes | Accepted |
+| [0007](adr/0007-table-config-contract-and-packaging.md) | Table configuration contract and library packaging | Accepted |
 
 ## Runbooks and labs
 - [Source simulator](runbooks/source-simulator.md)

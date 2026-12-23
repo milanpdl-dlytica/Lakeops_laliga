@@ -3,7 +3,7 @@
 _Last updated: 2026-12-23_
 
 ## Current phase
-**Phase 2 - Core infrastructure: ✅ complete.** Next: **Phase 3 - Core platform library**
+**Phase 3 - Core platform library: ✅ complete.** Next: **Phase 4 - Bronze ingestion framework**
 (awaiting approval).
 
 ## Done
@@ -16,13 +16,18 @@ _Last updated: 2026-12-23_
       Python 3.12 and Iceberg 1.12.0. Compatibility smoke test green (CoW + MoR MERGE, time
       travel, maintenance procedure, remote signing). Container internals lab done.
       ADR-0004/0005/0006.
+- [x] Phase 3 - Platform library `lakehouseops`: settings, named connections, JSON logging,
+      exceptions, SparkSession factory; strict Pydantic table contract + loader + CLI;
+      6 Bronze configs; library packaged into the Spark image from `uv.lock`; `check` job
+      verified on the cluster. ADR-0007. 1,587 tests green.
 
-## Next (Phase 3 proposal)
-- Platform library package (`platform/` workspace member): settings, structured logging,
-  exceptions, SparkSession factory.
-- YAML table configs + Pydantic models (source, keys, load strategy, watermark, partitions,
-  Iceberg write mode, Spark conf, DQ rules) with validation tests.
-- Packaging the library into the Spark image.
+## Next (Phase 4 proposal)
+- Postgres JDBC driver in the image; Supabase read-only role for ingestion.
+- Readers (Postgres JDBC incl. parallel ranges), strategies (full, append, merge CoW/MoR),
+  Iceberg writer with Bronze metadata columns, factories, ingestion service.
+- Watermark store committed atomically with the data; lookback + idempotent overlap.
+- `ingest --table <name>` job; integration tests on the Compose stack against simulated weeks
+  (duplicates, late/backdated rows, schema evolution E001).
 
 ## Risks / open questions
 | Item | Impact | Plan |

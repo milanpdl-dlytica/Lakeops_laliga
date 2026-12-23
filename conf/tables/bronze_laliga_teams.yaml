@@ -1,0 +1,18 @@
+# Bronze: raw copy of laliga.teams. 20 static rows -> a full reload is simplest and correct.
+name: bronze_laliga_teams
+description: "Clubs (static reference data), full reload each run."
+source:
+  type: postgres
+  connection: supabase_laliga
+  schema: laliga
+  table: teams
+target:
+  namespace: bronze
+  table: laliga_teams
+keys: [team_id]
+load:
+  strategy: full
+quality:
+  rules:
+    - type: not_null
+      columns: [team_id, team_name]

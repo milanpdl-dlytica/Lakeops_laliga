@@ -3,7 +3,7 @@
 # is its own workspace member with its own dependencies; see ADR-0002.
 
 [project]
-name = "lakehouseops"
+name = "lakehouseops-workspace"
 version = "0.1.0"
 description = "LakehouseOps - intelligent lakehouse engineering platform (workspace root)"
 readme = "README.md"
@@ -14,14 +14,16 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["simulator"]
+members = ["simulator", "lakehouse"]
 
 [tool.uv.sources]
 laliga-simulator = { workspace = true }
+lakehouseops = { workspace = true }
 
 [dependency-groups]
 dev = [
     "laliga-simulator",
+    "lakehouseops",
     "pytest>=8.3",
     "ruff>=0.8",
     "testcontainers[postgres]>=4.8",
@@ -32,7 +34,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["simulator/src"]
+src = ["simulator/src", "lakehouse/src"]
 
 [tool.ruff.lint]
 select = [
@@ -55,8 +57,9 @@ ignore = [
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["simulator/tests"]
-addopts = "-ra --strict-markers"
+testpaths = ["simulator/tests", "lakehouse/tests"]
+# importlib mode: test files in different members may share basenames
+addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "integration: needs Docker (spins up a throwaway PostgreSQL via testcontainers)",
 ]

@@ -1,0 +1,27 @@
+# Bronze: raw, append-only history of laliga.players (every version of every row).
+# keys = the source surrogate key; with watermark updated_at a row VERSION is (keys, updated_at),
+# which makes re-reading the lookback window idempotent.
+name: bronze_laliga_players
+description: "Players (slowly changing: market value updates)."
+source:
+  type: postgres
+  connection: supabase_laliga
+  schema: laliga
+  table: players
+target:
+  namespace: bronze
+  table: laliga_players
+  partition_by:
+    - column: _ingested_at
+      transform: day
+keys: [player_id]
+load:
+  strategy: append
+  watermark:
+    column: updated_at
+    # late rows are backdated to the previous weekly run -> re-read one week
+    lookback: P7D
+quality:
+  rules:
+    - type: not_null
+      columns: [player_id, updated_at]

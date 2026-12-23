@@ -22,7 +22,8 @@ name: lakehouseops
 x-spark-common: &spark-common
   image: lakehouseops/spark:4.1.3-iceberg1.12.0-py3.12
   build:
-    context: ../docker/spark
+    context: ../..                               # repo root (uv.lock, library, configs)
+    dockerfile: infra/docker/spark/Dockerfile
   environment:
     AWS_REGION: ${LAKEHOUSE_S3_REGION:?set in infra/compose/.env}
   volumes:
@@ -195,6 +196,8 @@ services:
       - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
       - ./spark/submit.sh:/opt/lakehouse/submit.sh:ro
       - ../smoke:/opt/lakehouse/smoke:ro
+      # dev loop: edit YAML without rebuilding the image
+      - ../../conf/tables:/opt/lakehouse/conf/tables:ro
     ports:
       - "127.0.0.1:4040:4040"  # driver UI while a job runs
     depends_on:

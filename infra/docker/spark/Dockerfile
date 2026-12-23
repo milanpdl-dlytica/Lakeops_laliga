@@ -5,6 +5,10 @@
 #   official apache/spark 4.1.3 (Scala 2.13, Java 17, Ubuntu 22.04, Python 3.10)
 #   + Python 3.12   -> must equal the project's Python minor on driver AND executors
 #   + Iceberg 1.12.0 Spark runtime + AWS bundle (S3FileIO), checksum-verified at build time
+#   + lakehouseops platform library in /opt/venv, installed from uv.lock (ADR-0007)
+#
+# Build context is the REPOSITORY ROOT (see /.dockerignore):
+#   docker build -f infra/docker/spark/Dockerfile .
 #
 # Contains software only. Environment-specific settings (master URL, catalog URI) are
 # mounted as spark-defaults.conf by the deployment (Compose now, Kubernetes later).
@@ -35,9 +39,34 @@ RUN chmod 0644 /opt/spark/jars/iceberg-*.jar \
  && mkdir -p /opt/spark/work /opt/spark/logs \
  && chown -R spark:spark /opt/spark/work /opt/spark/logs
 
-# Driver and executors use the same interpreter.
-ENV PYSPARK_PYTHON=/usr/local/bin/python3.12 \
-    PYSPARK_DRIVER_PYTHON=/usr/local/bin/python3.12
+# --- platform library: locked dependencies first (cached layer), then our code.
+# A venv, because the uv-managed interpreter is EXTERNALLY-MANAGED (PEP 668).
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON=/usr/local/bin/python3.12 \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+WORKDIR /tmp/build
+COPY pyproject.toml uv.lock ./
+COPY simulator/pyproject.toml simulator/pyproject.toml
+COPY lakehouse/pyproject.toml lakehouse/pyproject.toml
+RUN uv sync --frozen --no-dev --package lakehouseops --no-install-workspace
+COPY lakehouse/src lakehouse/src
+RUN uv sync --frozen --no-dev --package lakehouseops --no-editable \
+ && /opt/venv/bin/python -c "import lakehouseops; print('lakehouseops', lakehouseops.__version__)" \
+ && rm -rf /tmp/build
+
+# job launcher + table configs baked in (immutable image; Compose may mount configs over it)
+COPY lakehouse/spark_entrypoint.py /opt/lakehouse/jobs/spark_entrypoint.py
+COPY conf/tables /opt/lakehouse/conf/tables
+
+# Driver and executors use the same interpreter (the venv). PYTHONPATH lets plain `python`
+# import pyspark too (spark-submit adds it by itself).
+ENV PYSPARK_PYTHON=/opt/venv/bin/python \
+    PYSPARK_DRIVER_PYTHON=/opt/venv/bin/python \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONPATH=/opt/spark/python/lib/pyspark.zip:/opt/spark/python/lib/py4j-0.10.9.9-src.zip \
+    LAKEHOUSE_TABLE_CONFIG_DIR=/opt/lakehouse/conf/tables
 
 USER spark
 WORKDIR /opt/spark/work

@@ -15,6 +15,12 @@ repos:
       - id: trailing-whitespace
   - repo: local
     hooks:
+      - id: validate-table-configs
+        name: validate lakehouse table configs
+        entry: uv run lakehouse-config validate --dir conf/tables
+        language: system
+        files: ^conf/tables/
+        pass_filenames: false
       - id: forbid-env-files
         name: forbid committing .env files
         entry: .env files must not be committed

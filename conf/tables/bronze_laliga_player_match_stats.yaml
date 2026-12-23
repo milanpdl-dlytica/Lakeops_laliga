@@ -1,0 +1,27 @@
+# Bronze: raw, append-only history of laliga.player_match_stats (every version of every row).
+# keys = the source surrogate key; with watermark updated_at a row VERSION is (keys, updated_at),
+# which makes re-reading the lookback window idempotent.
+name: bronze_laliga_player_match_stats
+description: "Per player per match stats feed; duplicates, corrections, late rows."
+source:
+  type: postgres
+  connection: supabase_laliga
+  schema: laliga
+  table: player_match_stats
+target:
+  namespace: bronze
+  table: laliga_player_match_stats
+  partition_by:
+    - column: _ingested_at
+      transform: day
+keys: [stat_id]
+load:
+  strategy: append
+  watermark:
+    column: updated_at
+    # late rows are backdated to the previous weekly run -> re-read one week
+    lookback: P7D
+quality:
+  rules:
+    - type: not_null
+      columns: [stat_id, updated_at]

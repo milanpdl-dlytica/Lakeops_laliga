@@ -5,6 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "lakehouseops",
+    "lakehouseops-workspace",
     "laliga-simulator",
 ]
 
@@ -168,10 +169,32 @@ wheels = [
 [[package]]
 name = "lakehouseops"
 version = "0.1.0"
+source = { editable = "lakehouse" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "structlog" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.9" },
+    { name = "pydantic-settings", specifier = ">=2.6" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+    { name = "structlog", specifier = ">=24.4" },
+    { name = "typer", specifier = ">=0.12" },
+]
+
+[[package]]
+name = "lakehouseops-workspace"
+version = "0.1.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "lakehouseops" },
     { name = "laliga-simulator" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -183,6 +206,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "lakehouseops", editable = "lakehouse" },
     { name = "laliga-simulator", editable = "simulator" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest", specifier = ">=8.3" },

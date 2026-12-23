@@ -1,0 +1,11 @@
+# Build context = repo root. Allow-list: only what images actually need.
+# (Secrets such as .env must never be copied into an image layer.)
+*
+!pyproject.toml
+!uv.lock
+!simulator/pyproject.toml
+!lakehouse/pyproject.toml
+!lakehouse/src/**
+!lakehouse/spark_entrypoint.py
+!conf/tables/**
+**/__pycache__
