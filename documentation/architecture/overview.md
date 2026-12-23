@@ -40,7 +40,15 @@
 | Silver | MERGE (CoW for `matches`, MoR for `player_match_stats`), append for snapshots | deduplicated, validated, standardised; failures to `quarantine_*` |
 | Gold | aggregates | top scorers / assists / chances created, player and team performance |
 
-## Known compatibility risks (to verify in Phase 2 spike)
+## Compatibility risks: outcome of the Phase 2 spike
+Resolved (see [phase 2](../phases/phase-02-core-infrastructure.md), ADR-0004..0006):
+1 ✅ runtime `4.1_2.13` matches · 2 ✅ Java 17 · 3 ✅ Python 3.12 via own image ·
+4 ✅ S3FileIO + path-style · 5 ✅ checksum workaround not needed for RustFS 1.0.7 ·
+6 ✅ remote signing instead of STS · 7 ✅ client mode in Compose (ADR-0006) ·
+8 ⏳ Airflow (Phase 7) · 9 ✅ tables created as format v2 · 10 ✅ session pooler (Phase 1) ·
+11 ⏳ raise WSL2 memory before Phase 7.
+
+Original list:
 1. `iceberg-spark-runtime-<spark-minor>_<scala>` must match Spark exactly.
 2. Spark 4 requires Java 17+.
 3. PySpark client, driver and executors share Spark version and Python minor (3.12).

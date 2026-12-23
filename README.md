@@ -4,7 +4,8 @@ An end-to-end, production-style lakehouse platform built step by step as a learn
 Supabase PostgreSQL → Spark → Apache Iceberg on RustFS (Bronze / Silver / Gold), orchestrated
 by Airflow, with an Iceberg Maintenance Copilot (FastAPI + OpenAI, human-approved actions).
 
-**Status:** Phase 1 complete (source system). See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**Status:** Phase 2 complete (source system + local lakehouse infrastructure).
+See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 **Docs:** [documentation/](documentation/README.md)
 
 ## Quickstart
@@ -23,11 +24,20 @@ uv run laliga-sim simulate-week            # play the next matchweek
 uv run laliga-sim status
 ```
 
+Local lakehouse (needs `infra/compose/.env`, see `.env.example`):
+
+```powershell
+docker compose -f infra/compose/compose.yaml up -d --build
+docker compose -f infra/compose/compose.yaml run --rm spark-client /opt/lakehouse/smoke/iceberg_smoke.py
+```
+Details: [local infrastructure runbook](documentation/runbooks/local-infrastructure.md).
+
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
 | `simulator/` | Mock La Liga source system (schema migrations, seeding, weekly simulation) |
+| `infra/` | Spark image, Docker Compose stack (RustFS, Lakekeeper, Spark), smoke test |
 | `documentation/` | Architecture, phase reports, ADRs, runbooks |
 | `CLAUDE.md` | Project rules for AI-assisted development |
 | `PROJECT_STATUS.md` | Current phase, progress, risks |

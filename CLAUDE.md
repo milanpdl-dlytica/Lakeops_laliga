@@ -24,6 +24,18 @@ uv run pytest -m integration           # needs Docker
 uv run laliga-sim --help
 ```
 
+## Local infrastructure
+```bash
+docker compose -f infra/compose/compose.yaml up -d --build
+MSYS_NO_PATHCONV=1 docker compose -f infra/compose/compose.yaml run --rm spark-client /opt/lakehouse/smoke/iceberg_smoke.py
+```
+- In Git Bash always prefix container paths with `MSYS_NO_PATHCONV=1`.
+- Re-run the smoke test after ANY version/config change; it must pass with 0 exceptions logged.
+- Versions are pinned in ADR-0004; never use floating tags.
+- Iceberg SQL: always fully qualified names `lakehouse.<namespace>.<table>`.
+- `DROP TABLE ... PURGE` relies on `rest-catalog-purge=true` (catalog deletes files).
+- Never run `docker compose down -v` without the user's approval (deletes lakehouse data).
+
 ## Conventions
 - Python 3.12, uv workspace (members listed in root `pyproject.toml`), `src/` layout.
 - Type hints everywhere; Pydantic for config; `structlog` for logging; domain exceptions

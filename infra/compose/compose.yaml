@@ -1,0 +1,214 @@
+# LakehouseOps - local infrastructure (Phase 2: storage + catalog + compute).
+#
+#   docker compose -f infra/compose/compose.yaml up -d --build
+#
+# Resource budget (limits, not reservations) - sized for a Docker VM of ~8 GB:
+#
+#   service          cpus  memory   why
+#   rustfs           1.0   512m     object storage
+#   catalog-db       0.5   256m     Lakekeeper metadata (Postgres)
+#   lakekeeper       0.5   256m     Iceberg REST catalog (Rust, small footprint)
+#   spark-master     0.5   768m     scheduler only (daemon heap 512m)
+#   spark-worker-N   2.0   2048m    daemon 384m + one executor (1g heap + 384m overhead)
+#   spark-client     1.0   1536m    driver in client mode (on demand, profile "tools")
+#                    ----  ------
+#                    7.5   ~7.4g    worst case with 2 workers + a running job
+#
+# memswap_limit == mem_limit disables swap: a container over budget is OOM-killed
+# instead of silently thrashing. That is what we want to observe and size against.
+
+name: lakehouseops
+
+x-spark-common: &spark-common
+  image: lakehouseops/spark:4.1.3-iceberg1.12.0-py3.12
+  build:
+    context: ../docker/spark
+  environment:
+    AWS_REGION: ${LAKEHOUSE_S3_REGION:?set in infra/compose/.env}
+  volumes:
+    - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+  networks: [lakehouse]
+
+x-worker: &spark-worker
+  <<: *spark-common
+  command:
+    - /opt/spark/bin/spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - spark://spark-master:7077
+    - --cores
+    - "2"
+    - --memory
+    - 1536m
+  environment:
+    AWS_REGION: ${LAKEHOUSE_S3_REGION}
+    SPARK_DAEMON_MEMORY: 384m
+  depends_on:
+    spark-master: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8081"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+  deploy:
+    resources:
+      limits: { cpus: "2.0", memory: 2048m, pids: 1024 }
+  memswap_limit: 2048m
+
+services:
+  # ------------------------------------------------------------------ storage
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set in infra/compose/.env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set in infra/compose/.env}
+    volumes:
+      - rustfs-data:/data
+    ports:
+      - "127.0.0.1:9000:9000"  # S3 API
+      - "127.0.0.1:9001:9001"  # web console
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -fsS http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512m, pids: 512 }
+    memswap_limit: 512m
+    networks: [lakehouse]
+
+  # ------------------------------------------------------------------ catalog
+  catalog-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lakekeeper
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:?set in infra/compose/.env}
+      POSTGRES_DB: lakekeeper
+    volumes:
+      - catalog-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lakekeeper -d lakekeeper"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m, pids: 256 }
+    memswap_limit: 256m
+    networks: [lakehouse]
+
+  lakekeeper-migrate:
+    image: &lakekeeper-image quay.io/lakekeeper/catalog:v0.15.3
+    command: ["migrate"]
+    environment: &lakekeeper-env
+      LAKEKEEPER__PG_ENCRYPTION_KEY: ${LAKEKEEPER_ENCRYPTION_KEY:?set in infra/compose/.env}
+      LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://lakekeeper:${CATALOG_DB_PASSWORD}@catalog-db:5432/lakekeeper
+      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://lakekeeper:${CATALOG_DB_PASSWORD}@catalog-db:5432/lakekeeper
+      RUST_LOG: info
+    depends_on:
+      catalog-db: { condition: service_healthy }
+    restart: "no"
+    networks: [lakehouse]
+
+  lakekeeper:
+    image: *lakekeeper-image
+    command: ["serve"]
+    environment: *lakekeeper-env
+    ports:
+      - "127.0.0.1:8181:8181"  # REST catalog + management API + UI
+    healthcheck:
+      test: ["CMD", "/home/nonroot/lakekeeper", "healthcheck"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    depends_on:
+      lakekeeper-migrate: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m, pids: 256 }
+    memswap_limit: 256m
+    networks: [lakehouse]
+
+  # one-shot, idempotent: bucket -> catalog bootstrap -> warehouse
+  bootstrap:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["/bin/sh", "/init/bootstrap.sh"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      LAKEHOUSE_BUCKET: ${LAKEHOUSE_BUCKET:?set in infra/compose/.env}
+      LAKEHOUSE_S3_REGION: ${LAKEHOUSE_S3_REGION}
+    volumes:
+      - ./init:/init:ro
+    depends_on:
+      rustfs: { condition: service_healthy }
+      lakekeeper: { condition: service_healthy }
+    restart: "no"
+    networks: [lakehouse]
+
+  # ------------------------------------------------------------------ compute
+  spark-master:
+    <<: *spark-common
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+    environment:
+      AWS_REGION: ${LAKEHOUSE_S3_REGION}
+      SPARK_DAEMON_MEMORY: 512m
+    ports:
+      - "127.0.0.1:8080:8080"  # master web UI
+    healthcheck:
+      # RPC port 7077 binds to the --host address (container IP), NOT localhost;
+      # probe the RPC endpoint on the address it actually listens on.
+      test: ["CMD", "bash", "-c", "</dev/tcp/spark-master/7077"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 768m, pids: 512 }
+    memswap_limit: 768m
+
+  spark-worker-1:
+    <<: *spark-worker
+    ports: ["127.0.0.1:8081:8081"]
+
+  spark-worker-2:
+    <<: *spark-worker
+    ports: ["127.0.0.1:8082:8081"]
+
+  # driver container for spark-submit (client mode); started on demand:
+  #   docker compose -f infra/compose/compose.yaml run --rm spark-client <app.py>
+  spark-client:
+    <<: *spark-common
+    profiles: [tools]
+    entrypoint: ["bash", "/opt/lakehouse/submit.sh"]
+    volumes:
+      - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ./spark/submit.sh:/opt/lakehouse/submit.sh:ro
+      - ../smoke:/opt/lakehouse/smoke:ro
+    ports:
+      - "127.0.0.1:4040:4040"  # driver UI while a job runs
+    depends_on:
+      spark-master: { condition: service_healthy }
+      bootstrap: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1536m, pids: 1024 }
+    memswap_limit: 1536m
+
+volumes:
+  rustfs-data:
+  catalog-db-data:
+
+networks:
+  lakehouse:
+    name: lakehouse

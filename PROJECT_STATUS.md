@@ -3,28 +3,33 @@
 _Last updated: 2026-12-23_
 
 ## Current phase
-**Phase 1 - Source system: ✅ complete.** Next: **Phase 2 - Core infrastructure** (awaiting approval).
+**Phase 2 - Core infrastructure: ✅ complete.** Next: **Phase 3 - Core platform library**
+(awaiting approval).
 
 ## Done
 - [x] Phase 0 - Foundation: uv workspace (Python 3.12), ruff, pytest, pre-commit,
       documentation structure, ADR-0001, ADR-0002.
 - [x] Phase 1 - Source system: `laliga` schema (6 tables) on Supabase, deterministic weekly
-      simulator with duplicates, corrections, late/backdated rows, postponements, SCD
-      updates, schema-evolution scenario. ADR-0003. 1,521 unit + 9 integration tests green.
-      Supabase seeded and matchweeks 1-3 simulated.
+      simulator, ADR-0003. Supabase seeded, matchweeks 1-3 simulated.
+- [x] Phase 2 - Core infrastructure: Docker Compose with RustFS 1.0.7, Lakekeeper v0.15.3
+      (+ Postgres 17), Spark 4.1.3 standalone (master + 2 workers) on a custom image with
+      Python 3.12 and Iceberg 1.12.0. Compatibility smoke test green (CoW + MoR MERGE, time
+      travel, maintenance procedure, remote signing). Container internals lab done.
+      ADR-0004/0005/0006.
 
-## Next (Phase 2 proposal)
-- Raise Docker/WSL2 memory (`.wslconfig`), define the resource budget per container.
-- Docker Compose: RustFS, Iceberg REST catalog + Postgres, Spark master + workers.
-- Compatibility spike: PySpark writes/reads an Iceberg table via the catalog on RustFS.
-- ADRs: version matrix, catalog choice, Spark submission mode.
-- Container internals lab: namespaces, cgroups v2, CPU/memory limits.
+## Next (Phase 3 proposal)
+- Platform library package (`platform/` workspace member): settings, structured logging,
+  exceptions, SparkSession factory.
+- YAML table configs + Pydantic models (source, keys, load strategy, watermark, partitions,
+  Iceberg write mode, Spark conf, DQ rules) with validation tests.
+- Packaging the library into the Spark image.
 
 ## Risks / open questions
 | Item | Impact | Plan |
 |---|---|---|
-| Docker VM has ~8 GB of 16 GB RAM | full stack may not fit | `.wslconfig` memory=11GB, Compose profiles |
-| Spark standalone can't run Python in cluster mode | requirement conflict | client mode in Compose, cluster mode on K8s (ADR in Phase 2) |
-| RustFS maturity / STS support | catalog credential vending | static credentials; verify in spike |
-| Ingestion uses `postgres` superuser-like role | least privilege | read-only role in Phase 4 |
-| Repo on Windows drive (`D:`) | slow bind mounts in Phase 2 | evaluate moving to WSL2 filesystem |
+| Docker VM has ~8 GB of 16 GB RAM | Airflow won't fit beside Spark | `.wslconfig` memory=11GB before Phase 7 (runbook) |
+| Python `os.cpu_count()` ignores cgroup limits | oversubscribed pools in Python services | configure concurrency explicitly |
+| Remote signing tamper resistance on RustFS unverified | multi-tenant safety | single-tenant only; revisit STS later |
+| Lakekeeper `allow-all` authz locally | no access control | OIDC in Kubernetes phase |
+| Ingestion uses Supabase `postgres` role | least privilege | read-only role in Phase 4 |
+| Repo on `D:` (9p mounts in containers) | slow bind mounts | config only via bind mounts; data in volumes |
